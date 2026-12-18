@@ -1,34 +1,27 @@
 name: E2E tests
 
-# The suite in e2e/ runs against a deployed environment (production by default),
-# so PRs only trigger it when the tests themselves change. App changes are covered
-# by the nightly run; see e2e/AGENTS.md.
+# Runs the Playwright suite in e2e/ on every PR, against a production build of the PR's code
+# backed by a throwaway Postgres seeded with prisma/seed.ts. Nothing touches a deployed site.
 on:
   pull_request:
-    paths: ['e2e/**', '.github/workflows/e2e.yml']
-  push:
-    branches: [main]
-    paths: ['e2e/**', '.github/workflows/e2e.yml']
-  schedule:
-    - cron: '0 5 * * *' # nightly: all browsers against production
   workflow_dispatch:
     inputs:
-      base_url:
-        description: 'Environment to test'
-        default: 'https://uvon.vercel.app'
+      all_browsers:
+        description: 'Also run Firefox, WebKit and Mobile Safari'
+        type: boolean
+        default: false
 
 concurrency:
   group: e2e-${{ github.ref }}
   cancel-in-progress: true
 
-defaults:
-  run:
-    working-directory: e2e
-
 jobs:
   static-checks:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: e2e
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -37,31 +30,66 @@ jobs:
       - run: npm run check
 
   e2e:
-    needs: static-checks
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        # PRs and pushes: Chromium only. Nightly and manual runs: every browser/device.
-        project: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["chromium","firefox","webkit","mobile-chrome","mobile-safari"]' || '["chromium"]') }}
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: uvon
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
-      BASE_URL: ${{ inputs.base_url || 'https://uvon.vercel.app' }}
-      MEMBER_EMAIL: ${{ secrets.MEMBER_EMAIL }}
-      MEMBER_PASSWORD: ${{ secrets.MEMBER_PASSWORD }}
+      # Throwaway CI database and secrets: nothing here is used outside this job.
+      DATABASE_URL: postgresql://postgres:password@localhost:5432/uvon
+      NEXTAUTH_SECRET: e2e-ci-secret
+      NEXTAUTH_URL: http://localhost:3000
+      SEED_PASSWORD: e2e-seed-password
+      # Test settings: the app under test, plus a seeded member for the logged-in tests.
+      BASE_URL: http://localhost:3000
+      MEMBER_EMAIL: marieke@vandevenconsultancy.nl
+      MEMBER_PASSWORD: e2e-seed-password
+      PROJECTS: ${{ inputs.all_browsers && '--project=chromium --project=mobile-chrome --project=firefox --project=webkit --project=mobile-safari' || '--project=chromium --project=mobile-chrome' }}
+      BROWSERS: ${{ inputs.all_browsers && 'chromium firefox webkit' || 'chromium' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm, cache-dependency-path: e2e/package-lock.json }
-      - run: npm ci
-      - name: Install browser and OS dependencies
-        run: npx playwright install --with-deps ${{ contains(matrix.project, 'safari') && 'webkit' || (contains(matrix.project, 'chrome') && 'chromium' || matrix.project) }}
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            e2e/package-lock.json
+
+      - name: Install app
+        run: npm ci
+      - name: Create schema and seed database
+        run: |
+          npx prisma db push
+          npx tsx prisma/seed.ts
+      - name: Build app
+        run: npm run build
+
+      - name: Install test suite
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps $BROWSERS
       - name: Run tests
-        run: npx playwright test --project=${{ matrix.project }}
+        working-directory: e2e
+        # playwright.config.ts starts the built app (`npm run start`) because BASE_URL is localhost.
+        run: npx playwright test $PROJECTS
+
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: playwright-report-${{ matrix.project }}
+          name: playwright-report
           path: |
             e2e/playwright-report/
             e2e/test-results/

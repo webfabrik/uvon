@@ -1,6 +1,7 @@
 /** Typed access to environment configuration. */
 export const env = {
-  baseUrl: process.env.BASE_URL ?? 'https://uvon.vercel.app',
+  /** Defaults to the app in this repo; set BASE_URL to test a deployed site. */
+  baseUrl: process.env.BASE_URL ?? 'http://localhost:3000',
   memberEmail: process.env.MEMBER_EMAIL ?? '',
   memberPassword: process.env.MEMBER_PASSWORD ?? '',
   get hasMemberCredentials(): boolean {

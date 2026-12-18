@@ -52,11 +52,11 @@ npm test
 
 ### End-to-End (E2E) Browser Tests (Playwright)
 A separate Playwright package in [`e2e/`](e2e/README.md): page objects, cross-browser and mobile projects,
-axe accessibility scans and SEO checks. It runs against production by default and mocks every form submission:
+axe accessibility scans and SEO checks. It tests your local app with the seed data and mocks every form
+submission. CI runs it on every PR against a freshly seeded database:
 ```bash
-cd e2e && npm ci && npx playwright install chromium
-npm run test:chromium                          # against https://uvon.vercel.app
-BASE_URL=http://localhost:3000 npm run test:chromium   # against your local dev server
+cd e2e && npm ci && npx playwright install chromium && cp .env.example .env
+npm run test:chromium        # starts `npm run dev` if it isn't running yet
 ```
 
 ---

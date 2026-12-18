@@ -33,10 +33,11 @@ export default defineConfig({
     navigationTimeout: 20_000,
   },
 
-  // BASE_URL=http://localhost:3000 → start the app from the repo root (needs a local, seeded database).
+  // Localhost: start the app from the repo root against a local, seeded database.
+  // CI runs the production build (`npm run build` first); locally the dev server is used or reused.
   webServer: env.isLocal
     ? {
-        command: 'npm run dev',
+        command: `npm run ${env.isCI ? 'start' : 'dev'} -- -p ${new URL(env.baseUrl).port || 3000}`,
         cwd: '..',
         url: env.baseUrl,
         reuseExistingServer: !env.isCI,

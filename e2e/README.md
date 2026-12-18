@@ -1,6 +1,6 @@
 # UVON Noord-Brabant – E2E test suite
 
-End-to-end tests for [uvon.vercel.app](https://uvon.vercel.app), built with **Playwright + TypeScript**
+End-to-end tests for the UVON Noord-Brabant site in this repo, built with **Playwright + TypeScript**
 using the **Page Object Model**.
 
 ## Quick start
@@ -8,10 +8,12 @@ using the **Page Object Model**.
 Everything below runs inside `e2e/`; it is a separate npm package from the app.
 
 ```bash
+docker compose up -d                  # from the repo root: Postgres for the app
+npx prisma db push && npx tsx prisma/seed.ts   # from the repo root: schema + seed data
 cd e2e
 npm ci
 npx playwright install --with-deps   # browsers + OS libraries (WebKit needs the OS libraries)
-cp .env.example .env                  # optional: other BASE_URL (localhost starts the dev server) / test account
+cp .env.example .env                  # seeded member account for the logged-in tests / other BASE_URL
 npm test                              # all projects
 npm run test:chromium                 # one browser, fastest feedback
 npm run report                        # open the last HTML report
@@ -60,8 +62,9 @@ tests/
   renders (e.g. search for a member's own name), not hard-coded records.
 - **Cross-browser / device** projects: Chromium, Firefox, WebKit, Pixel 7, iPhone 15.
   Mobile projects run `@smoke` + `@mobile` only.
-- **CI** (`.github/workflows/e2e.yml` in the repo root): static checks, then Chromium on PRs that touch `e2e/`
-  and the full browser matrix nightly; traces, videos and HTML report uploaded as artifacts; JUnit output for dashboards.
+- **CI** (`.github/workflows/e2e.yml` in the repo root), on every PR: static checks, then a production build of the
+  PR against a freshly seeded Postgres, tested in Chromium + Mobile Chrome (all browsers on manual runs); traces,
+  videos and HTML report uploaded as artifacts; JUnit output for dashboards.
 
 ### Test design techniques
 
@@ -77,8 +80,9 @@ tests/
 
 ## Test data & side effects (important)
 
-The suite runs against a **live environment**. It must never send real e-mails, membership applications
-or password-reset mails:
+By default the suite runs against the app in this repo with **seed data** (`prisma/seed.ts`). It can also be
+pointed at a deployed site with `BASE_URL`, so it must never send real e-mails, membership applications or
+password-reset mails:
 
 - All form submissions go through the **`apiMock`** fixture (`/api/contact`, `/api/members/apply`,
   `/api/members/password-reset`, NextAuth credentials callback).
@@ -86,8 +90,8 @@ or password-reset mails:
   test** that attempted it.
 - The login endpoint is **rate-limited** ("Te veel inlogpogingen…"). Login UI behaviour is therefore tested
   with mocked auth responses; only **one** real failed-login round-trip runs per suite (desktop Chromium).
-- Authenticated tests run only when `MEMBER_EMAIL` / `MEMBER_PASSWORD` of a dedicated **test** account
-  are provided (locally via `.env`, in CI via repository secrets).
+- Authenticated tests run only when `MEMBER_EMAIL` / `MEMBER_PASSWORD` are set: a seeded member locally (`.env`)
+  and in CI (set in the workflow, no secrets needed).
 
 ## Known issues found by the suite
 

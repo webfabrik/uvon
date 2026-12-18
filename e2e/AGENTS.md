@@ -7,10 +7,12 @@ Read this only when you work on the end-to-end tests. `README.md` in this folder
 
 - Separate npm package (own `package.json`, `tsconfig.json`, ESLint, Prettier). Run every command **inside `e2e/`**.
   The app's root tooling ignores this folder.
-- Black-box tests against a running site: `BASE_URL`, default production `https://uvon.vercel.app`.
-  `BASE_URL=http://localhost:3000` starts `npm run dev` in the repo root (needs a local seeded database).
-- It never sends real mail or data: form APIs are mocked (`apiMock` fixture) and a **mutation guard** fails any test
-  that makes an un-mocked non-GET call to `/api/**`. Keep it that way: production is the default target.
+- Black-box tests against `BASE_URL`, default `http://localhost:3000`: the app in this repo, on a local database
+  seeded with `prisma/seed.ts`. Playwright starts `npm run dev` (CI: `npm run start`) from the repo root if needed.
+- Tests may rely on seed data (e.g. member `marieke@vandevenconsultancy.nl` for the logged-in tests). Changing the
+  seed can break tests; run the suite after editing `prisma/seed.ts`.
+- Form APIs are mocked (`apiMock` fixture) and a **mutation guard** fails any test that makes an un-mocked non-GET
+  call to `/api/**`, so the suite is also safe to point at a deployed site via `BASE_URL`.
 
 ## Layout
 
@@ -38,10 +40,14 @@ tests/<area>/     specs: smoke, navigation, home, organisation, events, members,
 ## Commands (inside e2e/)
 
 ```bash
+# once, from the repo root: docker compose up -d && npx prisma db push && npx tsx prisma/seed.ts
 npm ci && npx playwright install chromium
 npx playwright test --project=chromium tests/contact   # one area, fastest
 npm run test:smoke                                      # critical path
 npm run check                                           # typecheck + lint + prettier (CI runs this)
 ```
 
-CI: `.github/workflows/e2e.yml`. Chromium on PRs that touch `e2e/`, all browsers nightly against production.
+Logged-in tests need `MEMBER_EMAIL` / `MEMBER_PASSWORD` (a seeded member; see `.env.example`), otherwise they skip.
+
+CI: `.github/workflows/e2e.yml` on every PR: Postgres service → `prisma db push` → seed → `npm run build` →
+Chromium + Mobile Chrome. All browsers: run the workflow manually with "all browsers".

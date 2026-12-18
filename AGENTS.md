@@ -95,7 +95,7 @@ uvon/
 ├── tests/                     # Unit tests (node:test via tsx): auth, capacity, payments, security, ...
 ├── e2e/                       # Playwright E2E suite: separate npm package, see e2e/AGENTS.md
 ├── .github/workflows/ci.yml   # CI: lint + typecheck on PRs and pushes to main
-├── .github/workflows/e2e.yml  # E2E: Chromium on PRs touching e2e/, all browsers nightly
+├── .github/workflows/e2e.yml  # E2E on every PR: seeded Postgres + production build + Playwright
 ├── .env                       # Local environment variables template
 ├── .env.production            # Production environment variables checklist
 ├── eslint.config.mjs          # ESLint 9 configuration with next/core-web-vitals
@@ -296,8 +296,8 @@ npm test
 npm run test:e2e
 ```
 
-**E2E tests:** when you change UI text, routes or form fields, update the page objects in `e2e/src/pages/`
-in the same change. Read [e2e/AGENTS.md](e2e/AGENTS.md) before touching the suite.
+**E2E tests:** when you change UI text, routes, form fields or `prisma/seed.ts`, update the e2e suite
+(page objects in `e2e/src/pages/`) in the same change; CI runs it on every PR. Read [e2e/AGENTS.md](e2e/AGENTS.md) before touching the suite.
 
 ---
 
