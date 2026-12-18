@@ -7,9 +7,10 @@ test.describe('Agenda', { tag: '@regression' }, () => {
     await eventsPage.goto();
   });
 
-  test('lists upcoming events or shows an empty state that points to the archive', async ({ eventsPage }) => {
-    // Live data: either upcoming events are shown or the empty state is.
-    await expect(eventsPage.eventCards.first().or(eventsPage.emptyState)).toBeVisible();
+  test('lists the upcoming events', async ({ eventsPage }) => {
+    // prisma/seed.ts always creates upcoming events (dates relative to the day of seeding).
+    await expect(eventsPage.eventCards.first()).toBeVisible();
+    await expect(eventsPage.emptyState).toBeHidden();
   });
 
   test('archive link opens the archive', async ({ page, eventsPage }) => {
@@ -83,6 +84,43 @@ test.describe('Event detail', { tag: '@regression' }, () => {
     await expect(eventDetailPage.descriptionHeading).toBeVisible();
     await expect(eventDetailPage.eventEndedHeading).toBeVisible();
     await expect(eventDetailPage.eventEndedMessage).toBeVisible();
+  });
+
+  test('opening an upcoming event shows its details and the registration form', async ({
+    page,
+    eventsPage,
+    eventDetailPage,
+  }) => {
+    await eventsPage.goto();
+    const card = eventsPage.card(0);
+    const title = (await card.title.textContent())?.trim() ?? '';
+
+    await card.detailLink.click();
+
+    await expect(page).toHaveURL(/\/evenementen\/[0-9a-f-]{36}$/);
+    await expect(eventDetailPage.heading).toHaveText(title);
+    await expect(eventDetailPage.eventEndedHeading).toBeHidden();
+    await expect(eventDetailPage.registrationHeading).toBeVisible();
+    await expect(eventDetailPage.guestNameInput).toBeVisible();
+    await expect(eventDetailPage.guestEmailInput).toBeVisible();
+    await expect(eventDetailPage.submitButton).toBeEnabled();
+  });
+
+  test('members who are not logged in are sent to the login page to register', async ({
+    eventsPage,
+    eventDetailPage,
+  }) => {
+    await eventsPage.goto();
+    await eventsPage.card(0).detailLink.click();
+
+    await eventDetailPage.memberTab.click();
+
+    await expect(eventDetailPage.memberLoginLink).toBeVisible();
+    await expect(eventDetailPage.memberLoginLink).toHaveAttribute(
+      'href',
+      /^\/leden\/login\?callbackUrl=%2Fevenementen%2F[0-9a-f-]{36}$/,
+    );
+    await expect(eventDetailPage.submitButton).toBeHidden();
   });
 
   test('"Terug naar de agenda" returns to the agenda', async ({
