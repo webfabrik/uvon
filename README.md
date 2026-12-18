@@ -51,9 +51,12 @@ npm test
 ```
 
 ### End-to-End (E2E) Browser Tests (Playwright)
-Spins up headless Chromium to verify real browser rendering, member search filtering, event navigation, archive listing, and contact forms:
+A separate Playwright package in [`e2e/`](e2e/README.md): page objects, cross-browser and mobile projects,
+axe accessibility scans and SEO checks. It runs against production by default and mocks every form submission:
 ```bash
-npm run test:e2e
+cd e2e && npm ci && npx playwright install chromium
+npm run test:chromium                          # against https://uvon.vercel.app
+BASE_URL=http://localhost:3000 npm run test:chromium   # against your local dev server
 ```
 
 ---
@@ -74,7 +77,7 @@ npm run test:e2e
 | `npm run build` | Compiles production build and validates TypeScript across all routes |
 | `npm run lint` | Runs ESLint 9 checks |
 | `npm test` | Runs unit & route validation tests (`tests/**/*.test.ts`) |
-| `npm run test:e2e` | Runs Playwright browser E2E tests (`e2e/**/*.spec.ts`) |
+| `npm run test:e2e` | Runs the Playwright E2E suite in `e2e/` (run `npm ci` in `e2e/` first) |
 | `npx prisma generate` | Regenerates Prisma Client adapter after schema updates |
 | `npx prisma db push` | Pushes schema directly to the database without manual migration files |
 | `npx tsx prisma/seed.ts` | Populates database with initial mock users, events, and documents |

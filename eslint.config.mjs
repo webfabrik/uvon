@@ -19,6 +19,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // e2e/ is a separate package with its own ESLint config.
+    "e2e/**",
   ]),
 ]);
 

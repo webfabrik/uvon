@@ -1,0 +1,68 @@
+name: E2E tests
+
+# The suite in e2e/ runs against a deployed environment (production by default),
+# so PRs only trigger it when the tests themselves change. App changes are covered
+# by the nightly run; see e2e/AGENTS.md.
+on:
+  pull_request:
+    paths: ['e2e/**', '.github/workflows/e2e.yml']
+  push:
+    branches: [main]
+    paths: ['e2e/**', '.github/workflows/e2e.yml']
+  schedule:
+    - cron: '0 5 * * *' # nightly: all browsers against production
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'Environment to test'
+        default: 'https://uvon.vercel.app'
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: e2e
+
+jobs:
+  static-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: e2e/package-lock.json }
+      - run: npm ci
+      - run: npm run check
+
+  e2e:
+    needs: static-checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # PRs and pushes: Chromium only. Nightly and manual runs: every browser/device.
+        project: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["chromium","firefox","webkit","mobile-chrome","mobile-safari"]' || '["chromium"]') }}
+    env:
+      BASE_URL: ${{ inputs.base_url || 'https://uvon.vercel.app' }}
+      MEMBER_EMAIL: ${{ secrets.MEMBER_EMAIL }}
+      MEMBER_PASSWORD: ${{ secrets.MEMBER_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: e2e/package-lock.json }
+      - run: npm ci
+      - name: Install browser and OS dependencies
+        run: npx playwright install --with-deps ${{ contains(matrix.project, 'safari') && 'webkit' || (contains(matrix.project, 'chrome') && 'chromium' || matrix.project) }}
+      - name: Run tests
+        run: npx playwright test --project=${{ matrix.project }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report-${{ matrix.project }}
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+          retention-days: 14
