@@ -110,11 +110,20 @@ async function main() {
   console.log("Users created:", { admin: admin.email, member1: member1.email, member2: member2.email, member3: member3.email });
 
   // 2. Create Events
+  // Dates are relative to the day of seeding, so there are always two archived and two upcoming
+  // events (the e2e suite in e2e/ relies on both). Titles therefore carry no month or year.
+  const daysFromToday = (days: number) => {
+    const date = new Date();
+    date.setUTCHours(0, 0, 0, 0);
+    date.setUTCDate(date.getUTCDate() + days);
+    return date;
+  };
+
   const event1 = await prisma.event.create({
     data: {
-      title: "juni 2026 zomer: Zoet & Zacht – meesterschap en paardenkracht",
+      title: "Zomeruitje: Zoet & Zacht – meesterschap en paardenkracht",
       description: "Met veel plezier nodigen wij jullie uit voor het jaarlijkse zomeruitje van UVON Noord-Brabant. Dit jaar belooft het een bijzondere en inspirerende dag te worden. We bezoeken een ambachtelijke imkerij in de middag, gevolgd door een interactieve sessie over persoonlijk leiderschap met paarden-coaching. We sluiten af met een heerlijk driegangendiner op locatie.",
-      date: new Date("2026-06-30T00:00:00.000Z"),
+      date: daysFromToday(-150),
       startTime: "13:00",
       endTime: "21:30",
       location: "Hoeve de Biest, Oirschot",
@@ -129,7 +138,7 @@ async function main() {
     data: {
       title: "UVON & NOVO special edition met Charles Groenhuijsen",
       description: "De apenrots wankelt: Nieuwe kansen voor vrouwen én mannen. Worden vrouwen de baas in de wereld? Kortgeleden was die gedachte nog ronduit idioot. Nu niet meer. Journalist en schrijver Charles Groenhuijsen neemt ons mee in de verschuivingen in de maatschappij, gebaseerd op zijn nieuwste boek. Een prikkelende en interactieve avond georganiseerd in samenwerking met NOVO.",
-      date: new Date("2026-10-07T00:00:00.000Z"),
+      date: daysFromToday(-60),
       startTime: "17:30",
       endTime: "21:30",
       location: "De Verspillingsfabriek, Veghel",
@@ -142,9 +151,9 @@ async function main() {
 
   await prisma.event.create({
     data: {
-      title: "UVON event oktober '26",
+      title: "UVON netwerkbijeenkomst: de Brabantse economie",
       description: "Netwerkbijeenkomst en lezing over de Brabantse economie en de kansen voor vrouwelijke ondernemers. Spreker wordt binnenkort bekend gemaakt.",
-      date: new Date("2026-10-27T00:00:00.000Z"),
+      date: daysFromToday(21),
       startTime: "19:00",
       endTime: "22:00",
       location: "Hotel van der Valk, Eindhoven",
@@ -156,9 +165,9 @@ async function main() {
 
   await prisma.event.create({
     data: {
-      title: "UVON kerstdiner '26",
-      description: "Het jaarlijkse kerstdiner exclusief voor UVON-leden en genodigden. We kijken terug op een mooi verenigingsjaar onder het genot van goed eten, live muziek en feestelijke gezelligheid.",
-      date: new Date("2026-11-24T00:00:00.000Z"),
+      title: "UVON ledendiner",
+      description: "Het ledendiner exclusief voor UVON-leden en genodigden. We blikken terug en vooruit op het verenigingsjaar onder het genot van goed eten, live muziek en feestelijke gezelligheid.",
+      date: daysFromToday(60),
       startTime: "18:00",
       endTime: "23:00",
       location: "Kasteel Maurick, Vught",
